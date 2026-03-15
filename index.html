@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI自动封面生成系统</title>
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/editor.css" />
+  <link rel="stylesheet" href="styles/panels.css" />
+  <!-- 免费商用中文字体（CDN在线加载） -->
+  <!-- 霞鹜文楷·楷体 (SIL开源可商用) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.min.css" />
+  <!-- 阿里巴巴普惠体 3.0 (免费商用) -->
+  <link rel="stylesheet" href="https://puhuiti.oss-cn-hangzhou.aliyuncs.com/AlibabaPuHuiTi-3/AlibabaPuHuiTi-3-55-Regular/AlibabaPuHuiTi-3-55-Regular.css" />
+  <!-- Google Fonts: Noto Serif SC 思源宋体 + ZCOOL QingKe HuangYou 庆科黄油体 + Ma Shan Zheng 马善政毛笔 + ZCOOL XiaoWei 站酷小薇 + Long Cang 龙藏体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&family=Ma+Shan+Zheng&family=Long+Cang&family=Zhi+Mang+Xing&family=Liu+Jian+Mao+Cao&display=swap" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部导航栏 -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo">
+          <span class="logo-icon">✦</span>
+          <span class="logo-text">AI封面生成</span>
+        </div>
+      </div>
+      <div class="header-center">
+        <div class="generation-bar">
+          <input type="text" id="mainThemeInput" class="theme-input" placeholder="输入主题 / 产品名称，例如：夏日清爽饮料、职场提升课程..." />
+          <select id="coverTypeSelect" class="cover-type-select">
+            <option value="ecommerce">🛒 电商封面</option>
+            <option value="video">🎬 短视频封面</option>
+            <option value="knowledge">📚 知识封面</option>
+            <option value="xianyu">🐟 闲鱼商品图</option>
+            <option value="clip">✂️ 视频剪辑封面</option>
+          </select>
+          <select id="generateCountSelect" class="generate-count-select">
+            <option value="5">生成5套</option>
+            <option value="10">生成10套</option>
+            <option value="20">生成20套</option>
+          </select>
+          <button id="generateBtn" class="generate-btn">
+            <span class="btn-icon">⚡</span>
+            <span>AI生成</span>
+          </button>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="auto-save-indicator" id="autoSaveIndicator">已自动保存</span>
+        <button class="header-btn ghost" id="historyBtn" title="历史记录">
+          <span>历史</span>
+        </button>
+        <button class="header-btn" id="exportBtn">
+          <span>导出</span>
+        </button>
+        <button class="header-btn secondary" id="saveProjectBtn">
+          <span>保存</span>
+        </button>
+        <div class="user-avatar">U</div>
+      </div>
+    </header>
+
+    <!-- 主体区域 -->
+    <div class="app-body">
+      <!-- 左侧面板 -->
+      <aside class="left-panel">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-tab="projects">
+            <span class="tab-icon">📁</span>
+            <span>项目</span>
+          </button>
+          <button class="tab-btn" data-tab="templates">
+            <span class="tab-icon">🎨</span>
+            <span>模板</span>
+          </button>
+          <button class="tab-btn" data-tab="materials">
+            <span class="tab-icon">🖼️</span>
+            <span>素材</span>
+          </button>
+          <button class="tab-btn" data-tab="stickers">
+            <span class="tab-icon">⭐</span>
+            <span>贴纸</span>
+          </button>
+        </div>
+        <div class="panel-content">
+          <!-- 项目面板 -->
+          <div class="tab-panel active" id="panel-projects">
+            <div class="panel-header">
+              <h3>我的项目</h3>
+              <div class="project-header-actions">
+                <button class="manage-project-btn" id="manageProjectBtn">管理</button>
+                <button class="new-project-btn" id="newProjectBtn">+ 新建</button>
+              </div>
+            </div>
+            <!-- 批量操作栏（管理模式下显示） -->
+            <div class="batch-action-bar" id="batchActionBar" style="display:none">
+              <label class="batch-select-all-label">
+                <input type="checkbox" id="selectAllProjects" />
+                <span>全选</span>
+              </label>
+              <span class="batch-selected-count" id="batchSelectedCount">已选 0 项</span>
+              <button class="batch-delete-btn" id="batchDeleteBtn" disabled>🗑 删除</button>
+            </div>
+            <div class="project-search-row">
+              <input type="text" id="projectSearch" placeholder="搜索项目..." class="search-input" />
+            </div>
+            <div class="project-list" id="projectList"></div>
+          </div>
+          <!-- 模板面板 -->
+          <div class="tab-panel" id="panel-templates">
+            <div class="panel-header">
+              <h3>封面模板</h3>
+              <button class="new-project-btn" id="saveTemplateBtn">+ 保存</button>
+            </div>
+            <div class="template-categories">
+              <button class="cat-btn active" data-cat="all">全部</button>
+              <button class="cat-btn" data-cat="ecommerce">电商</button>
+              <button class="cat-btn" data-cat="video">视频</button>
+              <button class="cat-btn" data-cat="knowledge">知识</button>
+              <button class="cat-btn" data-cat="shortVideo">短视频</button>
+              <button class="cat-btn" data-cat="xianyu">闲鱼</button>
+              <button class="cat-btn" data-cat="clip">剪辑</button>
+              <button class="cat-btn" data-cat="custom">我的</button>
+            </div>
+            <div class="template-grid" id="templateGrid"></div>
+          </div>
+          <!-- 素材面板 -->
+          <div class="tab-panel" id="panel-materials">
+            <!-- 顶栏：标题 + 上传按钮 -->
+            <div class="panel-header">
+              <h3>素材库</h3>
+              <div class="panel-header-actions">
+                <label class="icon-btn" for="materialUpload" title="上传图片">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  上传
+                </label>
+                <input type="file" id="materialUpload" accept="image/*" style="display:none" multiple />
+                <button class="icon-btn" id="materialManageBtn" title="管理素材">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 搜索栏 -->
+            <div class="material-search-row">
+              <div class="search-box">
+                <svg class="search-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="materialSearchInput" placeholder="搜索素材、背景、图标..." class="search-input-inner" />
+                <button class="search-clear-btn" id="materialSearchClear" style="display:none" title="清除">×</button>
+              </div>
+            </div>
+
+            <!-- 主分类 Tabs -->
+            <div class="mat-type-tabs">
+              <button class="mat-type-btn active" data-type="all">
+                <span class="mat-type-icon">🗂️</span>全部
+              </button>
+              <button class="mat-type-btn" data-type="my">
+                <span class="mat-type-icon">👤</span>我的
+              </button>
+              <button class="mat-type-btn" data-type="builtin">
+                <span class="mat-type-icon">✨</span>内置
+              </button>
+            </div>
+
+            <!-- 细分类（横向滚动） -->
+            <div class="mat-cat-bar" id="matCatBar">
+              <button class="mat-cat-chip active" data-cat="all">全部</button>
+              <button class="mat-cat-chip" data-cat="backgrounds">背景</button>
+              <button class="mat-cat-chip" data-cat="textures">纹理</button>
+              <button class="mat-cat-chip" data-cat="gradients">渐变</button>
+              <button class="mat-cat-chip" data-cat="shapes">形状</button>
+              <button class="mat-cat-chip" data-cat="icons">图标</button>
+              <button class="mat-cat-chip" data-cat="borders">边框</button>
+              <button class="mat-cat-chip" data-cat="decorations">装饰</button>
+              <button class="mat-cat-chip" data-cat="illustrations">插画</button>
+            </div>
+
+            <!-- 排序 & 视图切换 -->
+            <div class="mat-toolbar">
+              <select id="materialSortSelect" class="mat-sort-select">
+                <option value="newest">最新</option>
+                <option value="popular">最热</option>
+                <option value="name">名称</option>
+              </select>
+              <div class="view-toggle">
+                <button class="view-btn active" data-view="grid" title="网格视图">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                </button>
+                <button class="view-btn" data-view="list" title="列表视图">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 拖放上传区 -->
+            <div class="mat-dropzone" id="matDropzone">
+              <div class="mat-dropzone-inner">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <p class="dropzone-title">拖放图片到此处上传</p>
+                <p class="dropzone-hint">支持 PNG、JPG、SVG、WEBP，最大 10MB</p>
+                <label class="dropzone-btn" for="materialUpload2">选择文件</label>
+                <input type="file" id="materialUpload2" accept="image/*" style="display:none" multiple />
+              </div>
+            </div>
+
+            <!-- 素材网格 -->
+            <div class="mat-section-label" id="matSectionLabel">全部素材 <span class="mat-count" id="matCount">0</span></div>
+            <div class="material-grid" id="materialGrid"></div>
+
+            <!-- 底部加载更多 -->
+            <div class="mat-load-more" id="matLoadMore" style="display:none">
+              <button class="load-more-btn" id="matLoadMoreBtn">加载更多</button>
+            </div>
+          </div>
+
+          <!-- 贴纸面板 -->
+          <div class="tab-panel" id="panel-stickers">
+            <!-- 顶栏 -->
+            <div class="panel-header">
+              <h3>贴纸库</h3>
+              <div class="panel-header-actions">
+                <button class="icon-btn" id="stickerFavBtn" title="收藏夹">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 搜索栏 -->
+            <div class="material-search-row">
+              <div class="search-box">
+                <svg class="search-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="stickerSearchInput" placeholder="搜索贴纸、表情、符号..." class="search-input-inner" />
+                <button class="search-clear-btn" id="stickerSearchClear" style="display:none">×</button>
+              </div>
+            </div>
+
+            <!-- 最近使用 -->
+            <div class="sticker-recent-section" id="stickerRecentSection">
+              <div class="sticker-section-header">
+                <span>最近使用</span>
+                <button class="section-clear-btn" id="clearRecentStickers">清空</button>
+              </div>
+              <div class="sticker-recent-row" id="stickerRecentRow">
+                <div class="sticker-empty-recent">暂无使用记录</div>
+              </div>
+            </div>
+
+            <!-- 分类标签（横向滚动） -->
+            <div class="sticker-cat-bar">
+              <button class="sticker-cat-chip active" data-cat="all">
+                <span>🎯</span> 全部
+              </button>
+              <button class="sticker-cat-chip" data-cat="hot">
+                <span>🔥</span> 热门
+              </button>
+              <button class="sticker-cat-chip" data-cat="labels">
+                <span>🏷️</span> 标签
+              </button>
+              <button class="sticker-cat-chip" data-cat="badges">
+                <span>🎖️</span> 徽章
+              </button>
+              <button class="sticker-cat-chip" data-cat="arrows">
+                <span>➡️</span> 箭头
+              </button>
+              <button class="sticker-cat-chip" data-cat="shapes">
+                <span>🔷</span> 形状
+              </button>
+              <button class="sticker-cat-chip" data-cat="icons">
+                <span>⭐</span> 图标
+              </button>
+              <button class="sticker-cat-chip" data-cat="emoji">
+                <span>😀</span> 表情
+              </button>
+              <button class="sticker-cat-chip" data-cat="callouts">
+                <span>💬</span> 对话框
+              </button>
+              <button class="sticker-cat-chip" data-cat="ecommerce">
+                <span>🛍️</span> 电商
+              </button>
+              <button class="sticker-cat-chip" data-cat="nature">
+                <span>🌿</span> 自然
+              </button>
+              <button class="sticker-cat-chip" data-cat="tech">
+                <span>⚡</span> 科技
+              </button>
+            </div>
+
+            <!-- 分类计数标签 -->
+            <div class="sticker-count-bar" id="stickerCountBar">
+              <span class="sticker-count-label">全部贴纸</span>
+              <span class="sticker-count-num" id="stickerCount">0</span>
+            </div>
+
+            <!-- 贴纸网格 -->
+            <div class="sticker-grid" id="stickerGrid"></div>
+
+            <!-- 自定义贴纸上传 -->
+            <div class="sticker-upload-area">
+              <div class="sticker-upload-inner">
+                <label class="sticker-upload-btn" for="stickerUpload">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  上传自定义贴纸
+                </label>
+                <input type="file" id="stickerUpload" accept="image/*,.svg" style="display:none" multiple />
+                <span class="sticker-upload-hint">支持 SVG、PNG、GIF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 画布区域 -->
+      <main class="canvas-area">
+        <div class="canvas-toolbar">
+          <div class="toolbar-left">
+            <button class="tool-btn active" data-tool="select" title="选择">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4 0l16 12-7 2-4 8z"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="text" title="文字">T</button>
+            <button class="tool-btn" data-tool="image" title="图片">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="shape" title="形状">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18"/></svg>
+            </button>
+            <div class="toolbar-divider"></div>
+            <button class="tool-btn" id="undoBtn" title="撤销">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            </button>
+            <button class="tool-btn" id="redoBtn" title="重做">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+            </button>
+          </div>
+          <div class="toolbar-center">
+            <select id="canvasSizeSelect" class="size-select">
+              <option value="1:1">1:1 电商封面 (800×800)</option>
+              <option value="4:5">4:5 电商详情 (800×1000)</option>
+              <option value="9:16">9:16 短视频封面 (720×1280)</option>
+              <option value="16:9" selected>16:9 视频封面 (1280×720)</option>
+              <option value="custom">自定义尺寸</option>
+            </select>
+            <div id="customSizeInputs" class="custom-size-inputs" style="display:none">
+              <input type="number" id="customWidth" placeholder="宽" value="1280" min="100" max="4000" />
+              <span>×</span>
+              <input type="number" id="customHeight" placeholder="高" value="720" min="100" max="4000" />
+            </div>
+          </div>
+          <div class="toolbar-right">
+            <span class="zoom-label">缩放</span>
+            <button class="tool-btn" id="zoomOutBtn">−</button>
+            <span id="zoomLevel" class="zoom-level">100%</span>
+            <button class="tool-btn" id="zoomInBtn">+</button>
+            <button class="tool-btn" id="fitScreenBtn" title="适合屏幕">⊞</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <div class="canvas-container" id="canvasContainer">
+            <canvas id="mainCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- 生成结果预览栏 -->
+        <div class="generated-results" id="generatedResults" style="display:none">
+          <div class="results-header">
+            <span>AI生成结果</span>
+            <button class="close-results" id="closeResults">×</button>
+          </div>
+          <div class="results-scroll" id="resultsScroll"></div>
+        </div>
+      </main>
+
+      <!-- 右侧属性面板 -->
+      <aside class="right-panel">
+        <div class="props-tabs">
+          <button class="props-tab active" data-props="design">设计</button>
+          <button class="props-tab" data-props="text">文字</button>
+          <button class="props-tab" data-props="watermark">水印</button>
+          <button class="props-tab" data-props="filter">滤镜</button>
+          <button class="props-tab" data-props="mask">蒙版</button>
+        </div>
+
+        <!-- 设计属性 -->
+        <div class="props-panel active" id="props-design">
+          <!-- 背景设置 -->
+          <div class="prop-section">
+            <h4 class="section-title">背景</h4>
+            <div class="bg-type-tabs">
+              <button class="bg-tab active" data-bg="color">纯色</button>
+              <button class="bg-tab" data-bg="gradient">渐变</button>
+              <button class="bg-tab" data-bg="image">图片</button>
+              <button class="bg-tab" data-bg="ai">AI生成</button>
+            </div>
+            <!-- 纯色背景 -->
+            <div class="bg-panel active" id="bg-color">
+              <div class="color-picker-row">
+                <input type="color" id="bgColorPicker" value="#1a1a2e" class="color-picker" />
+                <input type="text" id="bgColorHex" value="#1a1a2e" class="hex-input" placeholder="HEX" />
+              </div>
+              <div class="preset-colors">
+                <div class="preset-color" style="background:#1a1a2e" data-color="#1a1a2e"></div>
+                <div class="preset-color" style="background:#16213e" data-color="#16213e"></div>
+                <div class="preset-color" style="background:#0f3460" data-color="#0f3460"></div>
+                <div class="preset-color" style="background:#e94560" data-color="#e94560"></div>
+                <div class="preset-color" style="background:#ff6b35" data-color="#ff6b35"></div>
+                <div class="preset-color" style="background:#f7c59f" data-color="#f7c59f"></div>
+                <div class="preset-color" style="background:#efefd0" data-color="#efefd0"></div>
+                <div class="preset-color" style="background:#004e89" data-color="#004e89"></div>
+              </div>
+            </div>
+            <!-- 渐变背景 -->
+            <div class="bg-panel" id="bg-gradient">
+              <div class="gradient-row">
+                <label>起始色</label>
+                <input type="color" id="gradientStart" value="#667eea" class="color-picker" />
+              </div>
+              <div class="gradient-row">
+                <label>结束色</label>
+                <input type="color" id="gradientEnd" value="#764ba2" class="color-picker" />
+              </div>
+              <div class="gradient-row">
+                <label>方向</label>
+                <select id="gradientDir" class="prop-select">
+                  <option value="to-right">从左到右</option>
+                  <option value="to-bottom">从上到下</option>
+                  <option value="to-bottom-right">对角线</option>
+                  <option value="radial">径向</option>
+                </select>
+              </div>
+              <button class="apply-btn" id="applyGradient">应用渐变</button>
+              <div class="gradient-presets">
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#667eea,#764ba2)" data-start="#667eea" data-end="#764ba2"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#f093fb,#f5576c)" data-start="#f093fb" data-end="#f5576c"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#4facfe,#00f2fe)" data-start="#4facfe" data-end="#00f2fe"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#43e97b,#38f9d7)" data-start="#43e97b" data-end="#38f9d7"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#fa709a,#fee140)" data-start="#fa709a" data-end="#fee140"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#a18cd1,#fbc2eb)" data-start="#a18cd1" data-end="#fbc2eb"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#ffecd2,#fcb69f)" data-start="#ffecd2" data-end="#fcb69f"></div>
+                <div class="gradient-preset" style="background:linear-gradient(135deg,#30cfd0,#330867)" data-start="#30cfd0" data-end="#330867"></div>
+              </div>
+            </div>
+            <!-- 图片背景 -->
+            <div class="bg-panel" id="bg-image">
+              <label class="upload-area" for="bgImageUpload">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>上传背景图片</span>
+              </label>
+              <input type="file" id="bgImageUpload" accept="image/*" style="display:none" />
+            </div>
+            <!-- AI背景 -->
+            <div class="bg-panel" id="bg-ai">
+              <input type="text" id="aiBackgroundPrompt" class="ai-prompt-input" placeholder="描述背景，如：科技感蓝色粒子..." />
+              <div class="ai-bg-styles">
+                <button class="style-tag" data-style="tech">科技</button>
+                <button class="style-tag" data-style="gradient">渐变</button>
+                <button class="style-tag" data-style="abstract">抽象</button>
+                <button class="style-tag" data-style="nature">自然</button>
+                <button class="style-tag" data-style="minimal">极简</button>
+              </div>
+              <button class="apply-btn ai-generate-bg-btn" id="generateBgBtn">⚡ AI生成背景</button>
+            </div>
+          </div>
+
+          <!-- 位置与尺寸 -->
+          <div class="prop-section" id="objectPropsSection" style="display:none">
+            <h4 class="section-title">位置与尺寸</h4>
+            <div class="prop-grid">
+              <div class="prop-item">
+                <label>X</label>
+                <input type="number" id="propX" class="prop-input" />
+              </div>
+              <div class="prop-item">
+                <label>Y</label>
+                <input type="number" id="propY" class="prop-input" />
+              </div>
+              <div class="prop-item">
+                <label>宽</label>
+                <input type="number" id="propW" class="prop-input" />
+              </div>
+              <div class="prop-item">
+                <label>高</label>
+                <input type="number" id="propH" class="prop-input" />
+              </div>
+              <div class="prop-item">
+                <label>旋转</label>
+                <input type="number" id="propRotation" class="prop-input" />
+              </div>
+              <div class="prop-item">
+                <label>透明度</label>
+                <input type="number" id="propOpacity" class="prop-input" min="0" max="100" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 文字属性 -->
+        <div class="props-panel" id="props-text">
+          <div class="prop-section">
+            <h4 class="section-title">文字内容</h4>
+            <textarea id="textContent" class="text-textarea" placeholder="输入文字内容..." rows="3"></textarea>
+          </div>
+          <div class="prop-section">
+            <h4 class="section-title">字体设置</h4>
+            <div class="prop-row">
+              <label>字体</label>
+              <select id="fontFamily" class="prop-select">
+                <optgroup label="── 黑体/无衬线 ──">
+                  <option value="'Microsoft YaHei', sans-serif">微软雅黑</option>
+                  <option value="'PingFang SC', 'Microsoft YaHei', sans-serif">苹方</option>
+                  <option value="'Source Han Sans CN', 'Microsoft YaHei', sans-serif">思源黑体</option>
+                  <option value="'Alibaba PuHuiTi 3', 'Microsoft YaHei', sans-serif">阿里普惠体</option>
+                </optgroup>
+                <optgroup label="── 宋体/衬线 ──">
+                  <option value="'Noto Serif SC', 'Source Han Serif CN', serif">思源宋体</option>
+                  <option value="'ZCOOL XiaoWei', serif">站酷小薇LOGO体</option>
+                </optgroup>
+                <optgroup label="── 楷体 ──">
+                  <option value="'LXGW WenKai Screen', 'KaiTi', serif">霞鹜文楷（楷书）</option>
+                  <option value="'KaiTi', '楷体', serif">楷体</option>
+                </optgroup>
+                <optgroup label="── 手写体 ──">
+                  <option value="'ZCOOL QingKe HuangYou', cursive">站酷庆科黄油体</option>
+                  <option value="'Long Cang', cursive">龙藏体（手写）</option>
+                  <option value="'Liu Jian Mao Cao', cursive">流江描草（草书）</option>
+                </optgroup>
+                <optgroup label="── 毛笔/书法 ──">
+                  <option value="'Ma Shan Zheng', '马善政毛笔', cursive">马善政毛笔楷体</option>
+                  <option value="'Zhi Mang Xing', cursive">站酷志莽行书</option>
+                  <option value="'STKaiti', '华文楷体', cursive">华文楷体</option>
+                  <option value="'STXingkai', '华文行楷', cursive">华文行楷</option>
+                </optgroup>
+                <optgroup label="── 英文 ──">
+                  <option value="Impact, 'Arial Black', sans-serif">Impact（冲击体）</option>
+                  <option value="Arial, sans-serif">Arial</option>
+                  <option value="Georgia, serif">Georgia</option>
+                  <option value="'Times New Roman', serif">Times New Roman</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="prop-row">
+              <label>字号</label>
+              <input type="number" id="fontSize" class="prop-input-sm" value="48" min="8" max="300" />
+              <span>px</span>
+            </div>
+            <div class="prop-row">
+              <label>颜色</label>
+              <input type="color" id="textColor" value="#ffffff" class="color-picker-sm" />
+              <input type="text" id="textColorHex" value="#ffffff" class="hex-input-sm" />
+            </div>
+            <div class="prop-row">
+              <label>粗体</label>
+              <button class="style-toggle" id="boldBtn">B</button>
+              <label style="margin-left:8px">斜体</label>
+              <button class="style-toggle italic-btn" id="italicBtn">I</button>
+            </div>
+          </div>
+
+          <!-- 字体配色方案快选 -->
+          <div class="prop-section">
+            <h4 class="section-title">配色方案</h4>
+            <div class="font-scheme-grid" id="fontSchemeGrid">
+              <!-- 由JS渲染 -->
+            </div>
+          </div>
+
+          <div class="prop-section">
+            <h4 class="section-title">描边</h4>
+            <div class="prop-row">
+              <label>颜色</label>
+              <input type="color" id="strokeColor" value="#000000" class="color-picker-sm" />
+            </div>
+            <div class="prop-row">
+              <label>宽度</label>
+              <input type="range" id="strokeWidth" min="0" max="20" value="0" class="slider" />
+              <span id="strokeWidthVal">0</span>
+            </div>
+          </div>
+          <div class="prop-section">
+            <h4 class="section-title">阴影</h4>
+            <div class="prop-row">
+              <label>开启</label>
+              <input type="checkbox" id="shadowEnabled" class="checkbox" />
+            </div>
+            <div id="shadowOptions">
+              <div class="prop-row">
+                <label>颜色</label>
+                <input type="color" id="shadowColor" value="#000000" class="color-picker-sm" />
+              </div>
+              <div class="prop-row">
+                <label>模糊</label>
+                <input type="range" id="shadowBlur" min="0" max="50" value="10" class="slider" />
+                <span id="shadowBlurVal">10</span>
+              </div>
+              <div class="prop-row">
+                <label>偏移X</label>
+                <input type="number" id="shadowOffX" value="5" class="prop-input-sm" />
+              </div>
+              <div class="prop-row">
+                <label>偏移Y</label>
+                <input type="number" id="shadowOffY" value="5" class="prop-input-sm" />
+              </div>
+            </div>
+          </div>
+          <div class="prop-section">
+            <h4 class="section-title">文字对齐</h4>
+            <div class="align-buttons">
+              <button class="align-btn" data-align="left">左对齐</button>
+              <button class="align-btn" data-align="center">居中</button>
+              <button class="align-btn" data-align="right">右对齐</button>
+            </div>
+          </div>
+          <div class="prop-section">
+            <h4 class="section-title">位置预设</h4>
+            <div class="position-presets">
+              <button class="pos-btn" data-pos="top-left">↖</button>
+              <button class="pos-btn" data-pos="top-center">↑</button>
+              <button class="pos-btn" data-pos="top-right">↗</button>
+              <button class="pos-btn" data-pos="mid-left">←</button>
+              <button class="pos-btn" data-pos="center">⊙</button>
+              <button class="pos-btn" data-pos="mid-right">→</button>
+              <button class="pos-btn" data-pos="bot-left">↙</button>
+              <button class="pos-btn" data-pos="bot-center">↓</button>
+              <button class="pos-btn" data-pos="bot-right">↘</button>
+            </div>
+          </div>
+          <button class="apply-btn" id="addTextBtn">+ 添加文字到画布</button>
+        </div>
+
+        <!-- 水印属性 -->
+        <div class="props-panel" id="props-watermark">
+          <div class="prop-section">
+            <h4 class="section-title">水印开关</h4>
+            <div class="prop-row">
+              <label>启用水印</label>
+              <input type="checkbox" id="wmEnabled" class="checkbox" />
+            </div>
+          </div>
+          <div class="prop-section" id="wmOptions">
+            <h4 class="section-title">水印内容</h4>
+            <div class="prop-row">
+              <label>文字</label>
+              <input type="text" id="wmText" class="prop-input-wide" value="@我的频道" placeholder="水印文字..." />
+            </div>
+            <h4 class="section-title" style="margin-top:10px">字体样式</h4>
+            <div class="prop-row">
+              <label>字号</label>
+              <input type="number" id="wmFontSize" class="prop-input-sm" value="28" min="8" max="120" />
+              <span>px</span>
+            </div>
+            <div class="prop-row">
+              <label>颜色</label>
+              <input type="color" id="wmColor" value="#ffffff" class="color-picker-sm" />
+              <input type="text" id="wmColorHex" value="#ffffff" class="hex-input-sm" />
+            </div>
+            <div class="prop-row">
+              <label>粗体</label>
+              <input type="checkbox" id="wmBold" class="checkbox" checked />
+            </div>
+            <h4 class="section-title" style="margin-top:10px">位置</h4>
+            <div class="position-presets">
+              <button class="pos-btn wm-pos-btn active-wm" data-wmpos="top-left">↖</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="top-center">↑</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="top-right">↗</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="mid-left">←</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="center">⊙</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="mid-right">→</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="bot-left">↙</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="bot-center">↓</button>
+              <button class="pos-btn wm-pos-btn" data-wmpos="bot-right">↘</button>
+            </div>
+            <h4 class="section-title" style="margin-top:10px">不透明度</h4>
+            <div class="filter-slider-row">
+              <label>透明度</label>
+              <input type="range" id="wmOpacity" min="5" max="100" value="60" class="slider" />
+              <span id="wmOpacityVal">60%</span>
+            </div>
+            <h4 class="section-title" style="margin-top:10px">边距</h4>
+            <div class="prop-row">
+              <label>水平</label>
+              <input type="number" id="wmPadX" class="prop-input-sm" value="20" min="0" max="200" />
+              <span>px</span>
+            </div>
+            <div class="prop-row">
+              <label>垂直</label>
+              <input type="number" id="wmPadY" class="prop-input-sm" value="20" min="0" max="200" />
+              <span>px</span>
+            </div>
+            <div class="prop-row" style="margin-top:8px">
+              <label>描边</label>
+              <input type="checkbox" id="wmStroke" class="checkbox" />
+            </div>
+            <div class="prop-row">
+              <label>阴影</label>
+              <input type="checkbox" id="wmShadow" class="checkbox" checked />
+            </div>
+            <button class="apply-btn" id="applyWatermarkBtn" style="margin-top:12px">应用水印</button>
+            <button class="apply-btn" style="background:rgba(244,67,54,0.12);color:#f44336;border:1px solid rgba(244,67,54,0.3);margin-top:6px" id="removeWatermarkBtn">移除水印</button>
+          </div>
+        </div>
+
+        <!-- 滤镜属性 -->
+        <div class="props-panel" id="props-filter">
+          <div class="prop-section">
+            <h4 class="section-title">滤镜风格</h4>
+            <div class="filter-presets">
+              <div class="filter-item" data-filter="none">
+                <div class="filter-preview" style="background:#888"></div>
+                <span>无</span>
+              </div>
+              <div class="filter-item" data-filter="cinema">
+                <div class="filter-preview cinema-preview"></div>
+                <span>电影风</span>
+              </div>
+              <div class="filter-item" data-filter="vintage">
+                <div class="filter-preview vintage-preview"></div>
+                <span>复古风</span>
+              </div>
+              <div class="filter-item" data-filter="fresh">
+                <div class="filter-preview fresh-preview"></div>
+                <span>清新风</span>
+              </div>
+              <div class="filter-item" data-filter="ecom">
+                <div class="filter-preview ecom-preview"></div>
+                <span>电商风</span>
+              </div>
+            </div>
+          </div>
+          <div class="prop-section">
+            <h4 class="section-title">参数调节</h4>
+            <div class="filter-slider-row">
+              <label>亮度</label>
+              <input type="range" id="filterBrightness" min="-100" max="100" value="0" class="slider" />
+              <span id="filterBrightnessVal">0</span>
+            </div>
+            <div class="filter-slider-row">
+              <label>对比度</label>
+              <input type="range" id="filterContrast" min="-100" max="100" value="0" class="slider" />
+              <span id="filterContrastVal">0</span>
+            </div>
+            <div class="filter-slider-row">
+              <label>饱和度</label>
+              <input type="range" id="filterSaturation" min="-100" max="100" value="0" class="slider" />
+              <span id="filterSaturationVal">0</span>
+            </div>
+            <div class="filter-slider-row">
+              <label>色温</label>
+              <input type="range" id="filterTemperature" min="-100" max="100" value="0" class="slider" />
+              <span id="filterTemperatureVal">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 蒙版属性 -->
+        <div class="props-panel" id="props-mask">
+          <div class="prop-section">
+            <h4 class="section-title">蒙版类型</h4>
+            <div class="mask-types">
+              <button class="mask-btn" data-mask="gradient-top">渐变上方</button>
+              <button class="mask-btn" data-mask="gradient-bottom">渐变下方</button>
+              <button class="mask-btn" data-mask="gradient-left">渐变左侧</button>
+              <button class="mask-btn" data-mask="gradient-right">渐变右侧</button>
+              <button class="mask-btn" data-mask="vignette">暗角</button>
+              <button class="mask-btn" data-mask="blur">背景虚化</button>
+              <button class="mask-btn" data-mask="none">移除蒙版</button>
+            </div>
+          </div>
+          <div class="prop-section">
+            <h4 class="section-title">蒙版参数</h4>
+            <div class="filter-slider-row">
+              <label>不透明度</label>
+              <input type="range" id="maskOpacity" min="0" max="100" value="60" class="slider" />
+              <span id="maskOpacityVal">60</span>
+            </div>
+            <div class="prop-row">
+              <label>蒙版颜色</label>
+              <input type="color" id="maskColor" value="#000000" class="color-picker-sm" />
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 底部图层管理 -->
+    <footer class="layer-panel">
+      <div class="layer-header">
+        <span class="layer-title">图层</span>
+        <div class="layer-actions">
+          <button class="layer-action-btn" id="addLayerBtn" title="添加图层">+</button>
+          <button class="layer-action-btn" id="deleteLayerBtn" title="删除图层">🗑</button>
+          <button class="layer-action-btn" id="duplicateLayerBtn" title="复制图层">⊞</button>
+          <button class="layer-action-btn" id="moveUpLayerBtn" title="上移">↑</button>
+          <button class="layer-action-btn" id="moveDownLayerBtn" title="下移">↓</button>
+        </div>
+      </div>
+      <div class="layer-list" id="layerList"></div>
+    </footer>
+
+    <!-- 历史记录面板 -->
+    <div class="history-sidebar" id="historySidebar" style="display:none">
+      <div class="history-header">
+        <span>历史记录</span>
+        <div class="history-header-actions">
+          <button class="history-clear-btn" id="clearHistoryBtn" title="清除全部历史">清除</button>
+          <button id="closeHistory" class="history-close-btn">×</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- 导出对话框 -->
+  <div class="modal-overlay" id="exportModal" style="display:none">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>导出封面</h3>
+        <button class="modal-close" id="closeExportModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-options">
+          <div class="export-format-group">
+            <h4>格式</h4>
+            <div class="format-btns">
+              <button class="format-btn active" data-format="png">PNG</button>
+              <button class="format-btn" data-format="jpg">JPG</button>
+              <button class="format-btn" data-format="webp">WEBP</button>
+            </div>
+          </div>
+          <div class="export-quality-group">
+            <h4>质量</h4>
+            <input type="range" id="exportQuality" min="0.1" max="1" step="0.1" value="1" class="slider" />
+            <span id="exportQualityVal">100%</span>
+          </div>
+          <div class="export-scale-group">
+            <h4>缩放</h4>
+            <div class="scale-btns">
+              <button class="scale-btn active" data-scale="1">1x</button>
+              <button class="scale-btn" data-scale="2">2x</button>
+              <button class="scale-btn" data-scale="3">3x</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn secondary" id="closeExportModal2">取消</button>
+        <button class="modal-btn primary" id="doExportBtn">导出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 生成中加载动画 -->
+  <div class="loading-overlay" id="loadingOverlay" style="display:none">
+    <div class="loading-content">
+      <div class="loading-spinner"></div>
+      <p class="loading-text" id="loadingText">AI正在生成封面设计...</p>
+      <div class="loading-progress">
+        <div class="loading-bar" id="loadingBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知组件 -->
+  <div class="notification-container" id="notificationContainer"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/layers.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/materials.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
